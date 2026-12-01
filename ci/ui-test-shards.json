@@ -6,8 +6,8 @@
   ],
   "core_allowance_seconds": 60,
   "estimated_seconds": {
-    "A": 908.956,
-    "B": 913.5930000000001
+    "A": 1088.956,
+    "B": 1093.593
   },
   "ui_seconds": {
     "testAfterTaskBlockAddingTaskRestoresFocusLossSave": 168.801,
@@ -37,7 +37,9 @@
     "testSideMoveDeleteConfirmationKeepsLeftUntilCancelled": 30.545,
     "testTrackerChecksPersistAndMonthsRemainSeparate": 41.091,
     "testTrackerFailuresRetryWithoutDoubleToggle": 67.913,
-    "testTrackerHorizontalScrollDoesNotTurnPage": 34.407
+    "testTrackerHorizontalScrollDoesNotTurnPage": 34.407,
+    "testTrackerPinnedHeadersStayAlignedAfterScrolling": 180,
+    "testTrackerPinnedHeadersLargestTextKeepsLastCellOperable": 180
   },
   "shards": {
     "A": [
@@ -54,7 +56,8 @@
       "EasyJournalUITests/ScreenshotTests/testSideMoveBlocksTaskDraftAndKeepsLogAndIndicator",
       "EasyJournalUITests/ScreenshotTests/testMonthlyLogScreenshots",
       "EasyJournalUITests/ScreenshotTests/testMonthMoveLoadFailureClearsWhenRetrySucceeds",
-      "EasyJournalUITests/ScreenshotTests/testMonthlyLogLargeTextScreenshot"
+      "EasyJournalUITests/ScreenshotTests/testMonthlyLogLargeTextScreenshot",
+      "EasyJournalUITests/ScreenshotTests/testTrackerPinnedHeadersStayAlignedAfterScrolling"
     ],
     "B": [
       "EasyJournalUITests/ScreenshotTests/testClearingLogLineThenTappingTaskSymbolKeepsTask",
@@ -70,7 +73,8 @@
       "EasyJournalUITests/ScreenshotTests/testMonthlySidesSwipePreservesDataAndRightMonthPosition",
       "EasyJournalUITests/ScreenshotTests/testSideMoveDeleteConfirmationKeepsLeftUntilCancelled",
       "EasyJournalUITests/ScreenshotTests/testMonthMoveSaveFailureClearsWhenRetrySucceeds",
-      "EasyJournalUITests/ScreenshotTests/testMonthNavigationCrossesYear"
+      "EasyJournalUITests/ScreenshotTests/testMonthNavigationCrossesYear",
+      "EasyJournalUITests/ScreenshotTests/testTrackerPinnedHeadersLargestTextKeepsLastCellOperable"
     ]
   }
 }
