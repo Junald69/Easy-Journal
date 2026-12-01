@@ -6,10 +6,6 @@ struct MonthlyTrackerPageView: View {
     let monthKey: String
     let todayKey: String
     @Environment(\.modelContext) private var modelContext
-    @ScaledMetric(relativeTo: .body) private var scaledCellWidth: CGFloat = 44
-    private var cellWidth: CGFloat { max(44, scaledCellWidth) }
-    @ScaledMetric(relativeTo: .body) private var scaledDateWidth: CGFloat = 64
-    private var dateWidth: CGFloat { max(64, scaledDateWidth) }
     @State private var state = MonthlyTrackerState()
     @State private var forcedFailure = TrackerDebugFailure.requested()
     @State private var savedSinceLoad = false
@@ -85,70 +81,11 @@ struct MonthlyTrackerPageView: View {
     }
 
     private func grid(_ content: MonthlyTrackerContent) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView([.horizontal, .vertical]) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 0) {
-                        Text("日付").frame(width: dateWidth, alignment: .leading)
-                        ForEach(content.columns) { column in
-                            Text(column.shortLabel.isEmpty ? column.name : column.shortLabel)
-                                .frame(width: cellWidth, alignment: .center)
-                                .accessibilityLabel(column.name)
-                        }
-                    }
-                    .font(DesignTokens.Fonts.subText)
-                    .padding(.vertical, DesignTokens.Spacing.s)
-                    ForEach(DateKey.dayKeys(inMonth: monthKey), id: \.self) { date in
-                        HStack(spacing: 0) {
-                            Text(dayLabel(date))
-                                .font(DesignTokens.Fonts.subText)
-                                .frame(width: dateWidth, alignment: .leading)
-                                .frame(minHeight: cellWidth)
-                                .id("trackerDay-" + date)
-                            ForEach(content.columns) { column in
-                                checkButton(column, date: date, content: content)
-                            }
-                        }
-                        .background(date == todayKey ? DesignTokens.todayBand : Color.clear)
-                    }
-                }
-            }
-            .accessibilityIdentifier("monthlyTrackerGrid")
-            .onAppear {
-                let first = DateKey.dayKeys(inMonth: monthKey).first ?? ""
-                let target = DateKey.monthKey(ofDayKey: todayKey) == monthKey ? todayKey : first
-                proxy.scrollTo("trackerDay-" + target, anchor: UnitPoint(x: 0, y: 0.5))
-            }
+        MonthlyTrackerGridView(content: content, monthKey: monthKey, todayKey: todayKey,
+                               interactionEnabled: state.problem == nil) { habitID, date in
+            state.toggle(habitID: habitID, dateKey: date, todayKey: todayKey,
+                         write: writeCheck, read: readContent)
         }
-    }
-
-    private func checkButton(_ column: MonthlyTrackerContent.Column, date: String,
-                             content: MonthlyTrackerContent) -> some View {
-        let done = content.checks.contains(.init(habitID: column.id, dateKey: date))
-        let allowed = MonthlyTrackerRules.mayToggle(dateKey: date, monthKey: monthKey, todayKey: todayKey)
-        return Button {
-            state.toggle(habitID: column.id, dateKey: date, todayKey: todayKey, write: writeCheck, read: readContent)
-        } label: {
-            Text(done ? "■" : "□")
-                .font(DesignTokens.Fonts.bodyText)
-                .frame(width: cellWidth)
-                .frame(minHeight: cellWidth)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(allowed ? DesignTokens.accent : DesignTokens.inkSub)
-        .overlay(Rectangle().stroke(DesignTokens.grid, lineWidth: 0.5).allowsHitTesting(false))
-        .disabled(!allowed || state.problem != nil)
-        .accessibilityLabel(date + " " + column.name)
-        .accessibilityValue(done ? "チェック済み" : "未チェック")
-        .accessibilityHint(allowed ? "タップでチェックを切り替え" : "未来の日付は変更できません")
-        .accessibilityIdentifier("trackerCell-" + column.id.uuidString + "-" + date)
-    }
-
-    private func dayLabel(_ date: String) -> String {
-        let weekdays = ["日", "月", "火", "水", "木", "金", "土"]
-        let weekday = DateKey.weekday(ofDayKey: date).map { weekdays[$0.rawValue - 1] } ?? ""
-        return String(Int(date.suffix(2)) ?? 0) + " " + weekday
     }
 
     private func readContent(_ key: String) throws -> MonthlyTrackerContent {

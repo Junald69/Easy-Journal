@@ -7,6 +7,149 @@ final class ScreenshotTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testTrackerPinnedHeadersStayAlignedAfterScrolling() {
+        let app = launchMonthly(extraArguments: ["-wideTrackerSample", "-trackerDiagnostics"])
+        waitForMonthlyLog(app)
+        app.buttons["monthlyRightPageButton"].tap()
+        let grid = app.scrollViews["monthlyTrackerGrid"].firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 5))
+        let corner = app.descendants(matching: .any)["trackerDateHeader"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 5))
+        let fixedFrame = corner.frame
+        let today = trackerCell(app, date: "2026-10-27", habit: "水を飲む")
+        waitForPinnedCell(today, grid: grid, app: app)
+        assertPinnedAlignment(app, grid: grid, date: "2026-10-27", habit: "水を飲む", cornerFrame: fixedFrame)
+
+        let first = trackerCell(app, date: "2026-10-01", habit: "水を飲む")
+        revealPinnedCell(first, grid: grid, app: app, horizontal: false)
+        // 月初を越える操作を行い、バウンスの後も日付とセルが揃うことを確認する。
+        grid.swipeDown()
+        assertPinnedAlignment(app, grid: grid, date: "2026-10-01", habit: "水を飲む", cornerFrame: fixedFrame)
+        let dateColumnX = app.descendants(matching: .any)["trackerDate-2026-10-01"].firstMatch.frame.minX
+        let last = trackerCell(app, date: "2026-10-01", habit: "習慣8")
+        revealPinnedCell(last, grid: grid, app: app, horizontal: true)
+        grid.swipeLeft()
+        assertPinnedAlignment(app, grid: grid, date: "2026-10-01", habit: "習慣8", cornerFrame: fixedFrame)
+        XCTAssertEqual(app.descendants(matching: .any)["trackerDate-2026-10-01"].firstMatch.frame.minX,
+                       dateColumnX, accuracy: 1, "横スクロールで日付列が移動しました")
+        XCTAssertEqual(last.value as? String, "未チェック")
+        let beforeSave = last.frame
+        last.tap()
+        waitForPinnedValue(last, "チェック済み", grid: grid, app: app)
+        XCTAssertEqual(last.frame.minX, beforeSave.minX, accuracy: 1, "保存で横位置がリセットされました")
+        XCTAssertEqual(last.frame.minY, beforeSave.minY, accuracy: 1, "保存で縦位置がリセットされました")
+        assertPinnedAlignment(app, grid: grid, date: "2026-10-01", habit: "習慣8", cornerFrame: fixedFrame)
+        attachScreenshot(app, name: "habit-tracker-pinned")
+
+        app.buttons["monthlyLeftPageButton"].tap()
+        waitForMonthlyLog(app)
+        app.buttons["monthlyRightPageButton"].tap()
+        // ページを開き直した読取結果でも保存が残り、初期位置は今日に戻る。
+        waitForPinnedCell(today, grid: grid, app: app)
+        revealPinnedCell(first, grid: grid, app: app, horizontal: false)
+        revealPinnedCell(last, grid: grid, app: app, horizontal: true)
+        waitForPinnedValue(last, "チェック済み", grid: grid, app: app)
+        XCTAssertFalse(app.descendants(matching: .any)["monthlyTrackerError"].exists)
+        waitForMonthTitle("2026年 10月", in: app)
+        XCTAssertEqual(app.buttons["monthlyRightPageButton"].value as? String, "選択中")
+    }
+
+    func testTrackerPinnedHeadersLargestTextKeepsLastCellOperable() {
+        let app = launchMonthly(extraArguments: ["-wideTrackerSample", "-trackerDiagnostics",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        waitForMonthlyLog(app)
+        app.buttons["monthlyRightPageButton"].tap()
+        let grid = app.scrollViews["monthlyTrackerGrid"].firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 5))
+        let corner = app.descendants(matching: .any)["trackerDateHeader"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 5))
+        let fixedFrame = corner.frame
+        let today = trackerCell(app, date: "2026-10-27", habit: "水を飲む")
+        waitForPinnedCell(today, grid: grid, app: app)
+        assertPinnedAlignment(app, grid: grid, date: "2026-10-27", habit: "水を飲む", cornerFrame: fixedFrame)
+        let last = trackerCell(app, date: "2026-10-27", habit: "習慣8")
+        revealPinnedCell(last, grid: grid, app: app, horizontal: true)
+        assertPinnedAlignment(app, grid: grid, date: "2026-10-27", habit: "習慣8", cornerFrame: fixedFrame)
+        XCTAssertGreaterThanOrEqual(last.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(last.frame.height, 44)
+        XCTAssertTrue(last.isEnabled)
+        XCTAssertEqual(last.value as? String, "未チェック")
+        last.tap()
+        waitForPinnedValue(last, "チェック済み", grid: grid, app: app)
+        assertPinnedAlignment(app, grid: grid, date: "2026-10-27", habit: "習慣8", cornerFrame: fixedFrame)
+        XCTAssertFalse(app.descendants(matching: .any)["monthlyTrackerError"].exists)
+        waitForMonthTitle("2026年 10月", in: app)
+        XCTAssertEqual(app.buttons["monthlyRightPageButton"].value as? String, "選択中")
+        attachScreenshot(app, name: "habit-tracker-pinned-largest-text")
+        app.descendants(matching: .any)["monthlyPageSwipeLeading"].firstMatch.swipeRight()
+        waitForMonthlyLog(app)
+    }
+
+    private func revealPinnedCell(_ cell: XCUIElement, grid: XCUIElement,
+                                  app: XCUIApplication, horizontal: Bool) {
+        XCTContext.runActivity(named: horizontal ? "固定見出し: 最終列へ" : "固定日付列: 月初へ") { _ in
+            var attempts = 0
+            while !trackerCellIsFullyVisible(cell, in: grid, app: app) && attempts < 8 {
+                if horizontal { grid.swipeLeft() } else { grid.swipeDown() }
+                attempts += 1
+            }
+            waitForPinnedCell(cell, grid: grid, app: app)
+        }
+    }
+
+    private func waitForPinnedCell(_ cell: XCUIElement, grid: XCUIElement, app: XCUIApplication) {
+        let visible = NSPredicate { _, _ in self.trackerCellIsFullyVisible(cell, in: grid, app: app) }
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: visible, object: cell)], timeout: 5)
+        guard visible.evaluate(with: cell) else {
+            captureTrackerDiagnostic(app, cell: cell, grid: grid, stage: "pinned-cell-not-visible", full: true)
+            XCTFail("固定領域に隠れずセル全体を操作できません")
+            return
+        }
+    }
+
+    private func waitForPinnedValue(_ cell: XCUIElement, _ value: String,
+                                    grid: XCUIElement, app: XCUIApplication) {
+        let expected = NSPredicate(format: "exists == true AND value == %@", value)
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: expected, object: cell)], timeout: 5)
+        guard expected.evaluate(with: cell) else {
+            captureTrackerDiagnostic(app, cell: cell, grid: grid, stage: "pinned-check-value", full: true)
+            XCTFail("固定表示のチェック保存・再読込が一致しません")
+            return
+        }
+    }
+
+    private func assertPinnedAlignment(_ app: XCUIApplication, grid: XCUIElement,
+                                       date: String, habit: String, cornerFrame: CGRect) {
+        XCTContext.runActivity(named: "固定領域と行列の整列: " + date + " " + habit) { _ in
+            let corner = app.descendants(matching: .any)["trackerDateHeader"].firstMatch
+            let heading = app.descendants(matching: .any).matching(NSPredicate(
+                format: "identifier BEGINSWITH %@ AND label == %@", "trackerHabitHeader-", habit)).firstMatch
+            let dateLabel = app.descendants(matching: .any)["trackerDate-" + date].firstMatch
+            let cell = trackerCell(app, date: date, habit: habit)
+            func aligned() -> Bool {
+                guard corner.exists, heading.exists, dateLabel.exists,
+                      trackerCellIsFullyVisible(cell, in: grid, app: app) else { return false }
+                let c = corner.frame, h = heading.frame, d = dateLabel.frame, b = cell.frame, g = grid.frame
+                return abs(c.minX - cornerFrame.minX) <= 1 && abs(c.minY - cornerFrame.minY) <= 1
+                    && abs(h.midY - c.midY) <= 1 && abs(h.midX - b.midX) <= 1
+                    && abs(d.midY - b.midY) <= 1
+                    && c.maxX <= g.minX + 1 && d.maxX <= g.minX + 1 && h.maxY <= g.minY + 1
+            }
+            let settled = NSPredicate { _, _ in aligned() }
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: settled, object: cell)], timeout: 5)
+            let detail = "corner=\(corner.frame) heading=\(heading.frame) date=\(dateLabel.frame) cell=\(cell.frame) viewport=\(grid.frame)"
+            let attachment = XCTAttachment(string: detail)
+            attachment.name = "pinned-tracker-alignment"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            guard aligned() else {
+                captureTrackerDiagnostic(app, cell: cell, grid: grid, stage: "pinned-alignment", full: true)
+                XCTFail("固定領域と行列が揃いません: " + detail)
+                return
+            }
+        }
+    }
+
     func testTrackerChecksPersistAndMonthsRemainSeparate() {
         let app = launchMonthly()
         waitForMonthlyLog(app)
